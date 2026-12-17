@@ -142,9 +142,10 @@ folder) and `dist/anti-afk-v1.0.0-windows-x64.zip` with a `.sha256` file. It
 builds a folder rather than one file because that starts faster and tends to
 set off fewer antivirus warnings.
 
-To publish a release on GitHub, push a version tag. The
-[Release workflow](.github/workflows/release.yml) builds and tests the app on
-Windows and attaches the zip and checksum to the release:
+Every push to GitHub also builds and tests the app on Windows with the
+[Build workflow](.github/workflows/build.yml). Download the zip from the run's
+**Artifacts** section to try it. To publish a release, push a version tag, and
+the zip and checksum are attached to the release:
 
 ```bash
 git tag v1.0.0
