@@ -17,9 +17,9 @@ timing has a percentage **jitter** so it doesn't look robotic.
 
 The app is not code-signed, so Windows SmartScreen may say *"Windows protected
 your PC"*. Click **More info → Run anyway**. Some antivirus tools also flag apps
-that send key presses. To check your download, compare it with the `.sha256`
-file on the release (in PowerShell: `Get-FileHash .\anti-afk-*.exe`), or build
-it yourself from source (see [Building the .exe](#building-the-exe)).
+that send key presses. To check your download, run `Get-FileHash .\anti-afk-*.exe`
+in PowerShell and compare it with the SHA-256 shown next to the file on the
+release page. Or build it yourself from source (see [Building the .exe](#building-the-exe)).
 
 ## Run from source
 
@@ -139,7 +139,8 @@ python build.py --release v1.0.0
 ```
 
 This makes `dist/anti-afk.exe`, plus release copies in `dist/release/`:
-`anti-afk-v1.0.0-windows-x64.exe`, its `.sha256` checksum and `LICENSES.txt`.
+`anti-afk-v1.0.0-windows-x64.exe` and `LICENSES.txt`. The build prints the
+`.exe`'s SHA-256.
 The `.exe` also shows its version under *Properties → Details*.
 
 The single-file `.exe` unpacks itself to a temporary folder each time it
@@ -150,7 +151,7 @@ builds a folder with `anti-afk.exe` and its files instead.
 Every push to GitHub also builds and tests the app on Windows with the
 [Build workflow](.github/workflows/build.yml). Download it from the run's
 **Artifacts** section to try it. To publish a release, push a version tag, and
-the `.exe`, its checksum and `LICENSES.txt` are attached to the release:
+the `.exe` and `LICENSES.txt` are attached to the release:
 
 ```bash
 git tag v1.0.0

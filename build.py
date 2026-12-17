@@ -3,8 +3,8 @@
 
     pip install -r requirements.txt pyinstaller
     python build.py                     # -> dist/anti-afk.exe (one file)
-    python build.py --release v1.0.0    # also -> dist/release/anti-afk-v1.0.0-windows-x64.exe,
-                                        #         its .sha256 and LICENSES.txt
+    python build.py --release v1.0.0    # also -> dist/release/anti-afk-v1.0.0-windows-x64.exe
+                                        #         and LICENSES.txt
     python build.py --onedir            # a folder build instead of one file
 
 Build on the OS you're building for: PyInstaller can't make a Windows .exe
@@ -135,9 +135,9 @@ VSVersionInfo(
 # --------------------------------------------------------------------------- #
 # release files
 # --------------------------------------------------------------------------- #
-def write_checksum(file: Path) -> None:
+def print_checksum(file: Path) -> None:
+    # No .sha256 file: GitHub shows each release file's SHA-256 itself.
     digest = hashlib.sha256(file.read_bytes()).hexdigest()
-    file.with_name(file.name + ".sha256").write_text(f"{digest}  {file.name}\n")
     print(f"Wrote {file.relative_to(ROOT)}\nSHA-256 {digest}")
 
 
@@ -153,7 +153,7 @@ def make_release(built: Path, version: str, licenses: Path) -> None:
     else:
         artifact = out / f"{base}{EXE}"
         shutil.copy2(built, artifact)
-    write_checksum(artifact)
+    print_checksum(artifact)
     shutil.copy(licenses, out / "LICENSES.txt")
 
 
