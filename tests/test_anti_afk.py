@@ -96,6 +96,11 @@ class Cli(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertNotIn("only when idle", out)
 
+    def test_licenses_option(self):
+        code, out, _ = self.run_cli("--licenses")
+        self.assertEqual(code, 0)
+        self.assertIn("MIT License", out)
+
     def test_entry_returns_exit_codes(self):
         with mock.patch.object(a.sys, "argv", ["anti_afk.py", "-i", "-5"]), \
                 redirect_stderr(io.StringIO()):

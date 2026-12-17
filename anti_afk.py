@@ -25,6 +25,7 @@ import sys
 import threading
 import time
 from datetime import datetime
+from pathlib import Path
 
 try:
     from pynput import keyboard, mouse
@@ -477,7 +478,18 @@ def build_parser() -> argparse.ArgumentParser:
                    help="hotkey to quit ('none' to disable)")
     p.add_argument("--dry-run", action="store_true", help="show what would be pressed, press nothing")
     p.add_argument("-q", "--quiet", action="store_true", help="no log output")
+    p.add_argument("--licenses", action="store_true",
+                   help="show the licenses of this app and the software bundled with it")
     return p
+
+
+def license_text() -> str:
+    """Licenses built into the app by build.py, or this project's LICENSE."""
+    here = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    for name in ("LICENSES.txt", "LICENSE"):
+        if (here / name).exists():
+            return (here / name).read_text(encoding="utf-8", errors="replace")
+    return "anti-afk is MIT-licensed: https://github.com/Seqbins/anti-afk/blob/main/LICENSE\n"
 
 
 def ask(prompt: str, default: str, validate):
@@ -522,6 +534,13 @@ def _yes_no(text: str) -> bool:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.licenses:
+        try:  # never fail on a character the console can't show
+            sys.stdout.reconfigure(errors="replace")
+        except Exception:
+            pass
+        print(license_text())
+        return 0
 
     try:
         if args.keys is None and sys.stdin.isatty():

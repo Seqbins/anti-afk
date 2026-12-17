@@ -2,7 +2,7 @@ name: Build
 
 # Every push builds and tests the Windows app; download it from the run's
 # "Artifacts" section to try it. Pushing a tag such as v1.0.0 also publishes
-# a GitHub release with the zip and its SHA-256 checksum.
+# a GitHub release with the .exe, its SHA-256 checksum and LICENSES.txt.
 on:
   push:
   pull_request:
@@ -21,21 +21,21 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install -r requirements.txt pyinstaller
       - run: python -m unittest discover -s tests -v
-      - run: python build.py --zip "${{ github.ref_name }}"
+      - run: python build.py --release "${{ github.ref_name }}"
       - name: Smoke-test the built exe
         run: |
-          dist\anti-afk\anti-afk.exe --dry-run -k f15 -i 1 -n 1 --start-delay 0
+          dist\anti-afk.exe --dry-run -k f15 -i 1 -n 1 --start-delay 0
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          $licenses = dist\anti-afk.exe --licenses | Out-String
+          if ($licenses -notmatch "pynput" -or $licenses -notmatch "PSF") { throw "bundled licenses missing" }
+          (Get-Item dist\anti-afk.exe).VersionInfo |
+            Format-List ProductName, FileDescription, FileVersion, LegalCopyright
       - uses: actions/upload-artifact@v7
         with:
           name: anti-afk-windows
-          path: |
-            dist/*.zip
-            dist/*.sha256
+          path: dist/release/*
       - if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v3
         with:
-          files: |
-            dist/*.zip
-            dist/*.sha256
+          files: dist/release/*
           generate_release_notes: true
