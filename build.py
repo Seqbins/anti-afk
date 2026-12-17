@@ -66,9 +66,18 @@ def copy_licenses(dest: Path) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / "LICENSE", dest / "anti-afk-LICENSE.txt")
 
-    python_license = Path(sys.base_prefix) / "LICENSE.txt"
-    if python_license.exists():
+    version = platform.python_version()
+    python_license = next((p for p in (Path(sys.base_prefix) / "LICENSE.txt",
+                                       Path(sys.base_prefix) / "LICENSE") if p.exists()), None)
+    if python_license:
         shutil.copy(python_license, dest / "python-LICENSE.txt")
+        print(f"  license: Python {version} (from {python_license})")
+    else:
+        (dest / "python-LICENSE.txt").write_text(
+            f"Python {version}\n{sys.copyright}\n\n"
+            "Licensed under the PSF License Agreement: "
+            "https://docs.python.org/3/license.html\n")
+        print(f"  license: Python {version} (notice only, LICENSE.txt not found)")
 
     for pkg in runtime_packages():
         dist = md.distribution(pkg)
