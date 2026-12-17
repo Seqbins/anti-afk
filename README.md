@@ -139,8 +139,8 @@ python build.py --release v1.0.0
 ```
 
 This makes `dist/anti-afk.exe`, plus release copies in `dist/release/`:
-`anti-afk-v1.0.0-windows-x64.exe` and `LICENSES.txt`. The build prints the
-`.exe`'s SHA-256.
+`anti-afk-v1.0.0-windows-x64.exe` and `LICENSES.txt`. The `.exe`'s SHA-256
+hash is shown in the build's output (no `.sha256` file is created).
 The `.exe` also shows its version under *Properties → Details*.
 
 The single-file `.exe` unpacks itself to a temporary folder each time it
