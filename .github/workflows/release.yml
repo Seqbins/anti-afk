@@ -1,0 +1,41 @@
+name: Release
+
+# Push a tag such as v1.0.0 to build the Windows app and publish a GitHub
+# release with the zip and its SHA-256 checksum. Run it by hand from the
+# Actions tab to just build (the zip is kept as a workflow artifact).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements.txt pyinstaller
+      - run: python -m unittest discover -s tests -v
+      - run: python build.py --zip "${{ github.ref_name }}"
+      - name: Smoke-test the built exe
+        run: |
+          dist\anti-afk\anti-afk.exe --dry-run -k f15 -i 1 -n 1 --start-delay 0
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anti-afk-windows
+          path: |
+            dist/*.zip
+            dist/*.sha256
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/*.sha256
+          generate_release_notes: true

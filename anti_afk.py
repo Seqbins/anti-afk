@@ -2,15 +2,15 @@
 """
 anti_afk.py - keep your PC from going AFK / idle.
 
-Presses a key you choose (Shift by default) every N seconds. A percentage
-jitter is applied to both the delay between presses and how long the key is
-held, so the timing never repeats exactly. Works on Windows, macOS and Linux
-(X11) through pynput.
+Presses a key you choose every N seconds while you're away (F15 by default
+on Windows, Shift elsewhere). A percentage jitter is applied to both the
+delay between presses and how long the key is held, so the timing never
+repeats exactly. Works on Windows, macOS and Linux (X11) through pynput.
 
 Examples:
     python anti_afk.py                          # interactive setup (Enter = defaults)
     python anti_afk.py -k space -i 60 -j 30     # space every ~60 s, +/-30 %
-    python anti_afk.py -k w a s d -i 45 --idle-only
+    python anti_afk.py -k w a s d -i 45 --always   # press even while you're active
     python anti_afk.py --dry-run -i 2 -n 3      # see what it would do, press nothing
 """
 
@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import math
+import os
 import random
 import sys
 import threading
@@ -36,10 +37,11 @@ except Exception as exc:  # ImportError, or no usable display backend
 # --------------------------------------------------------------------------- #
 # settings and limits
 # --------------------------------------------------------------------------- #
-# Shift exists on every keyboard and OS and does nothing when pressed on its
-# own, so it counts as activity without typing anything or firing a shortcut.
-# (F15 is a popular choice on Windows/macOS, but most Linux keymaps lack it.)
-DEFAULT_KEY = "shift"
+# Windows: F15 exists as a key code but no keyboard has it and no app uses it,
+# so it counts as activity without ever changing what you type.
+# Elsewhere: Shift. Most Linux keymaps lack F15, and on some Macs F15 changes
+# the screen brightness. Shift does nothing when pressed on its own.
+DEFAULT_KEY = "f15" if sys.platform == "win32" else "shift"
 
 INTERVAL_DEFAULT, INTERVAL_MIN, INTERVAL_MAX = 60.0, 1.0, 86_400.0   # seconds
 JITTER_DEFAULT, JITTER_MIN, JITTER_MAX = 25.0, 0.0, 90.0             # percent
@@ -263,14 +265,17 @@ class AntiAfk:
                     args.quiet)
 
     # ---- input listeners -------------------------------------------------- #
-    def _mark_user(self, key=None) -> None:
+    def _mark_user(self, key=None, injected: bool = False) -> None:
+        if injected:  # pressed by a program (most likely us), not by the user
+            return
         with self.lock:
             own = (key is not None and self._injecting is not None
                    and key == self._injecting and time.monotonic() < self._inject_until)
             if not own:
                 self.last_user_input = time.monotonic()
 
-    def _on_key_press(self, key):
+    # pynput >= 1.8 passes `injected` because these callbacks accept it.
+    def _on_key_press(self, key, injected: bool = False):
         if self.quit_key is not None and key == self.quit_key:
             log("Quit hotkey pressed.", self.args.quiet)
             self.stop.set()
@@ -283,11 +288,11 @@ class AntiAfk:
                 self.paused.set()
                 log("Paused. Press the pause hotkey again to resume.", self.args.quiet)
             return None
-        self._mark_user(key)
+        self._mark_user(key, injected)
         return None
 
-    def _on_key_release(self, key):
-        self._mark_user(key)
+    def _on_key_release(self, key, injected: bool = False):
+        self._mark_user(key, injected)
 
     def _on_mouse(self, *_):
         self._mark_user()
@@ -448,7 +453,7 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     p.add_argument("-k", "--keys", nargs="+", metavar="KEY",
-                   help=f"key(s) to press, e.g. space, w, f15, shift (default: {DEFAULT_KEY})")
+                   help=f"key(s) to press, e.g. space, w, f15, shift (default here: {DEFAULT_KEY})")
     p.add_argument("-i", "--interval", type=_arg(parse_number, "interval", INTERVAL_MIN, INTERVAL_MAX),
                    default=None, help=f"base delay between presses in seconds "
                    f"({INTERVAL_MIN:g}-{INTERVAL_MAX:g}, default: {INTERVAL_DEFAULT:g})")
@@ -459,8 +464,9 @@ def build_parser() -> argparse.ArgumentParser:
                    default=HOLD_DEFAULT, help="base time each key is held down, in seconds")
     p.add_argument("--mode", choices=["random", "cycle"], default="random",
                    help="how to pick among several keys")
-    p.add_argument("--idle-only", action="store_true",
-                   help="only press after you've been idle for the whole delay")
+    p.add_argument("--always", action="store_true",
+                   help="press on schedule even while you're using the PC "
+                   "(by default it only presses after you've been idle for the whole delay)")
     p.add_argument("-n", "--count", type=_arg(parse_number, "count", COUNT_MIN, COUNT_MAX, integer=True),
                    default=0, help="stop after this many presses (0 = run forever)")
     p.add_argument("--start-delay", type=_arg(parse_number, "start delay", START_MIN, START_MAX),
@@ -484,7 +490,7 @@ def ask(prompt: str, default: str, validate):
         try:
             return validate(text or default)
         except ValueError as exc:
-            print(f"  ✗ {exc}. Try again.")
+            print(f"  ! {exc}. Try again.")
 
 
 def interactive_setup(args: argparse.Namespace) -> None:
@@ -499,8 +505,8 @@ def interactive_setup(args: argparse.Namespace) -> None:
         args.jitter = ask(f"Jitter, in percent ({JITTER_MIN:g}-{JITTER_MAX:g}, 0 = exact timing)",
                           f"{JITTER_DEFAULT:g}",
                           lambda t: parse_number(t, "jitter", JITTER_MIN, JITTER_MAX))
-    if not args.idle_only:
-        args.idle_only = ask("Only press while you're idle? (y/n)", "n", _yes_no)
+    if not args.always:
+        args.always = not ask("Only press while you're idle? (y/n)", "y", _yes_no)
     print()
 
 
@@ -528,6 +534,7 @@ def main(argv: list[str] | None = None) -> int:
             args.interval = INTERVAL_DEFAULT
         if args.jitter is None:
             args.jitter = JITTER_DEFAULT
+        args.idle_only = not args.always
         check_combination(args.keys, args.pause_key, args.quit_key)
     except ValueError as exc:
         parser.error(str(exc))
@@ -564,5 +571,40 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def _started_by_double_click() -> bool:
+    """True for the Windows .exe opened from Explorer, whose console window
+    would otherwise close before you can read the last message."""
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        return False
+    try:
+        import ctypes
+        count = ctypes.windll.kernel32.GetConsoleProcessList((ctypes.c_uint * 8)(), 8)
+    except Exception:
+        return False
+    # A one-file PyInstaller build runs as two processes; a folder build as one.
+    bundle = os.path.abspath(getattr(sys, "_MEIPASS", ""))
+    exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+    own = 1 if bundle.startswith(exe_dir) else 2
+    return 0 < count <= own
+
+
+def _entry() -> int:
+    pause = _started_by_double_click()
+    try:
+        code = main()
+    except SystemExit as exc:  # argparse errors and --help
+        code = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        code = 1
+    if pause:
+        try:
+            input("\nPress Enter to close this window...")
+        except (EOFError, KeyboardInterrupt):
+            pass
+    return code
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(_entry())
