@@ -2,7 +2,8 @@ name: Build
 
 # Every push builds and tests the Windows app; download it from the run's
 # "Artifacts" section to try it. Pushing a tag such as v1.0.0 also publishes
-# a GitHub release with the .exe, its SHA-256 checksum and LICENSES.txt.
+# a GitHub release with the .exe, its SHA-256 checksum and LICENSES.txt
+# (an existing release keeps its description).
 on:
   push:
   pull_request:
@@ -38,4 +39,3 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           files: dist/release/*
-          generate_release_notes: true
